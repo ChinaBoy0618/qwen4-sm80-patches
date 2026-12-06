@@ -1,0 +1,138 @@
+{
+  "hidden_size": 2048,
+  "vocab_size": 248320,
+  "draft_vocab_size": 248320,
+  "max_position_embeddings": 1048576,
+  "initializer_range": 0.02,
+  "num_hidden_layers": 5,
+  "model_type": "qwen3",
+  "tie_word_embeddings": false,
+  "intermediate_size": 6144,
+  "hidden_act": "silu",
+  "rms_norm_eps": 1e-06,
+  "use_gemma_norm": false,
+  "num_attention_heads": 16,
+  "attention_bias": false,
+  "attention_dropout": 0.0,
+  "is_causal": true,
+  "layer_types": [
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention",
+    "sliding_attention"
+  ],
+  "sliding_window": 2048,
+  "use_sliding_window": true,
+  "max_window_layers": 5,
+  "rope_theta": 10000000,
+  "partial_rotary_factor": 1.0,
+  "rope_scaling": {
+    "rope_theta": 10000000,
+    "partial_rotary_factor": 1.0,
+    "rope_type": "default",
+    "use_fope": false
+  },
+  "rope_parameters": {
+    "rope_theta": 10000000,
+    "partial_rotary_factor": 1.0,
+    "rope_type": "default",
+    "use_fope": false
+  },
+  "rope_is_neox_style": true,
+  "is_neox_style": true,
+  "attention_sink_bias": false,
+  "pad_token_id": null,
+  "bos_token_id": null,
+  "eos_token_id": null,
+  "num_key_value_heads": 2,
+  "head_dim": 128,
+  "block_size": 8,
+  "num_target_layers": null,
+  "has_embed_tokens": false,
+  "dflash_config": {
+    "block_size": 8,
+    "target_layer_ids": [
+      19,
+      23,
+      27,
+      31,
+      35
+    ],
+    "num_target_layers": null,
+    "mask_token_id": 248077,
+    "mask_token": "<|MASK|>",
+    "attention_mode": "gqa",
+    "conv_kernel_size": 2,
+    "conv_group_size": 16,
+    "selector_rank": 256,
+    "selector_top_k": 16,
+    "output_multiplier": 1.0,
+    "final_logit_softcapping": null,
+    "projector_type": null,
+    "attention_sink_bias": false,
+    "attention_value_scale": null
+  },
+  "architectures": [
+    "DFlash2DraftModel"
+  ],
+  "torch_dtype": "bfloat16",
+  "specforge_artifact": {
+    "format": "sglang",
+    "version": 1,
+    "converter_version": 1,
+    "sglang_commit": "c19e9c7d19a873498c4fee1d789596c1a2b6e6f0"
+  },
+  "dtype": "bfloat16",
+  "quantization_config": {
+    "config_groups": {
+      "group_0": {
+        "input_activations": {
+          "actorder": null,
+          "block_structure": null,
+          "dynamic": true,
+          "group_size": null,
+          "num_bits": 8,
+          "observer": null,
+          "observer_kwargs": {},
+          "strategy": "token",
+          "symmetric": true,
+          "type": "float"
+        },
+        "output_activations": null,
+        "targets": [
+          "Linear"
+        ],
+        "weights": {
+          "actorder": null,
+          "block_structure": null,
+          "dynamic": false,
+          "group_size": null,
+          "num_bits": 8,
+          "observer": "minmax",
+          "observer_kwargs": {},
+          "strategy": "channel",
+          "symmetric": true,
+          "type": "float"
+        }
+      }
+    },
+    "format": "float-quantized",
+    "ignore": [
+      "candidate_selector.hidden_projection",
+      "layers.0.attention_conv.kernel_projection",
+      "layers.0.mlp_conv.kernel_projection",
+      "layers.1.attention_conv.kernel_projection",
+      "layers.1.mlp_conv.kernel_projection",
+      "layers.2.attention_conv.kernel_projection",
+      "layers.2.mlp_conv.kernel_projection",
+      "layers.3.attention_conv.kernel_projection",
+      "layers.3.mlp_conv.kernel_projection",
+      "layers.4.attention_conv.kernel_projection",
+      "layers.4.mlp_conv.kernel_projection"
+    ],
+    "kv_cache_scheme": null,
+    "quant_method": "compressed-tensors",
+    "quantization_status": "compressed"
+  }
+}

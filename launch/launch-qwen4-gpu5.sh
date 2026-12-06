@@ -1,0 +1,65 @@
+#!/bin/bash
+# qwen4-vllm-gpu5 (GPU5, :5805) with DFlash2 draft speculative decoding.
+# Migrated from the ad-hoc docker run on 12-05; MTP original preserved in
+# launch-qwen4-gpu5.sh.bak-mtp-1205.
+# usage: bash launch-qwen4-gpu5.sh up|down|stop|status|logs
+set -u
+IMG=localhost/vllm-sm80-engram-direct:782
+NAME=qwen4-vllm-gpu5
+PORT=5805
+GPU_ID=5
+MODEL_DIR=/app/models
+MODEL=Qwen4-35B-A3B-FP8-Exp
+DRAFT=Qwen4-35B-A3B-Dflash2-FP8
+SERVED_NAME=qwen4-35b
+SHM=20g
+SM80_PATCH=/mnt/data/hq-170hx/prod/qwen4-sm80/mamba_hybrid.py
+CHAT_TPL=/mnt/nvme-model/hq-models/qwen4-chat-template.jinja
+PATCHDIR=/mnt/data/hq-170hx/prod/dflash2-canary/patch
+
+start() {
+  docker run --rm --privileged --gpus all nvidia/cuda:12.6.0-base-ubuntu22.04 \
+    nvidia-smi -i "$GPU_ID" -pl 200 >/dev/null 2>&1 || echo "[start] WARN: set 200W failed"
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+  docker run -d --name "$NAME" \
+    --gpus "device=$GPU_ID" \
+    --restart=unless-stopped \
+    --shm-size "$SHM" \
+    -p "${PORT}:${PORT}" \
+    -v /mnt/nvme-model/hq-models:/app/models \
+    -v "$SM80_PATCH":/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/model_states/mamba_hybrid.py:ro \
+    -v "$CHAT_TPL":/qwen4-chat-template.jinja:ro \
+    -v "$PATCHDIR/model.py":/usr/local/lib/python3.12/dist-packages/vllm/models/qwen4_exp/nvidia/model.py:ro \
+    -v "$PATCHDIR/config.py":/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/config.py:ro \
+    -v "$PATCHDIR/qwen3_dflash2.py":/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/qwen3_dflash2.py:ro \
+    -e VLLM_LOGGING_LEVEL=INFO \
+    "$IMG" \
+      /app/models/${MODEL} \
+      --host=0.0.0.0 --port="$PORT" \
+      --served-model-name="$SERVED_NAME" \
+      --trust-remote-code \
+      --tensor-parallel-size=1 \
+      --gpu-memory-utilization=0.96 \
+      --max-model-len=800000 \
+      --chat-template=/qwen4-chat-template.jinja \
+      --disable-custom-all-reduce \
+      --speculative-config "{\"method\":\"dflash\",\"model\":\"/app/models/${DRAFT}\",\"num_speculative_tokens\":3}" \
+      --enable-auto-tool-choice --tool-call-parser qwen3_coder \
+      --enable-prompt-tokens-details \
+      --compilation-config '{"mode":"VLLM_COMPILE","cudagraph_mode":"FULL_DECODE_ONLY"}'
+  echo "[start] $NAME launched on GPU$GPU_ID :$PORT (dflash nspec=3, maxlen 800000)"
+}
+
+case "${1:-up}" in
+  up) start ;;
+  down) docker rm -f "$NAME" 2>/dev/null; echo "[down] $NAME removed" ;;
+  stop) docker stop "$NAME" 2>/dev/null; echo "[stop] $NAME stopped" ;;
+  status)
+    docker ps --filter "name=$NAME" --format "{{.Names}} {{.Status}} {{.Ports}}"
+    curl -s -o /dev/null -w "health=%{http_code}\n" -m 5 "http://127.0.0.1:$PORT/health" 2>/dev/null || true
+    curl -s -m 5 "http://127.0.0.1:$PORT/v1/models" 2>/dev/null | head -c 300; echo
+    nvidia-smi --query-gpu=index,memory.used --format=csv,noheader -i "$GPU_ID"
+    ;;
+  logs) docker logs --tail 50 "$NAME" 2>&1 ;;
+  *) echo "usage: $0 up|down|stop|status|logs"; exit 1 ;;
+esac

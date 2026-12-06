@@ -2,9 +2,30 @@
 
 Qwen4-35B-A3B-FP8 在 **NVIDIA CMP 170HX（sm_80，122 SM，80GB）** 单卡部署的全部引擎补丁、起服脚本与踩坑记录。
 
-**上游基座**：`localhost/vllm-sm80-engram-direct:782`
-（vLLM `0.34.0rc1.dev897+g9c1d45c21`，DS-V4.1 生产镜像，自带完整 `vllm/models/qwen4_exp/` 实现）。
-本仓库**只放补丁与脚本**，全部以 bind-mount 只读方式挂载生效，不改镜像；回滚 = 去掉挂载行。
+## 上游仓库链（镜像 label 实证，2026-12-06）
+
+```
+vllm-project/vllm @ 9c1d45c21836370104d4eb51d3b46eda20719c47   ← 官方 nightly
+  （基座镜像 vllm/vllm-openai:nightly-9c1d45c21...，sha256:663d4938...）
+        │
+        ▼
+canoziia/vllm-sm80 @ 14049d333576c1aeec232af3fc8111c295020d82  ← ★ 上游 SM80 仓库（本仓库补丁打在它之上）
+  https://github.com/canoziia/vllm-sm80
+  镜像：canoziia/vllm-sm80（Docker Hub）/ ghcr.nju.edu.cn/canoziia/vllm-sm80:latest（南大镜像）
+  label 实证：io.canoziia.patch=sm80、io.canoziia.upstream=vllm-project/vllm@9c1d45c21
+        │
+        ▼  + DS-V4.1 patchroot 层（engram.py / engram_ssd.py / libdsv41_cuda.so / model_runner.py，
+        │    Engram SSD 直读 + async 调度；构建目录 /mnt/nvme1/prod-build{,2}，
+        │    上游 PR：canoziia#10(vllm) / #11(main)）
+localhost/vllm-sm80-engram-direct:782（vLLM 0.34.0rc1.dev897+g9c1d45c21）  ← 760 本地中间镜像
+        │
+        ▼  + 本仓库 bind-mount 只读补丁（mamba_hybrid.py + DFlash2 三补丁）
+现役生产：qwen4-vllm-gpu4(:5804) / qwen4-vllm-gpu5(:5805)
+```
+
+本仓库**只放补丁与脚本**，不改镜像；回滚 = 去掉挂载行。
+760 上的相关 clone（都是 `canoziia/vllm-cmp170hx`，DS-V4.1 TEP4 那条线，**不是** vllm-sm80）：
+`/mnt/nvme-model/vllm-cmp170hx-{canoziia,main,src}`。`vllm-sm80` 本体 760 上无 clone，只有拉取的镜像。
 
 现役生产（760 机，2026-12-06 状态）：
 - GPU4 `:5804` `qwen4-vllm-gpu4`、GPU5 `:5805` `qwen4-vllm-gpu5`，双实例同配置
